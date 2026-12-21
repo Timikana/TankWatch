@@ -46,7 +46,10 @@ local supported = nil
 local function probeSupported()
     if InCombatLockdown and InCombatLockdown() then return nil end
     local toc = select(4, GetBuildInfo())
-    if type(toc) ~= "number" or toc < 120100 then return false end
+    -- WoW Forever (project 18, Interface 16001) runs the same 12.1 engine
+    -- branch: identical Blizzard_AuraContainer and aura-read restrictions.
+    local forever = WOW_PROJECT_ID == (WOW_PROJECT_CAMELOT or 18)
+    if type(toc) ~= "number" or (toc < 120100 and not forever) then return false end
     if not (AuraUtil and AuraUtil.IsValidFilterString) then return false end
     local ok, c = pcall(CreateFrame, "AuraContainer", nil, UIParent,
                         "CustomAuraContainerTemplate")

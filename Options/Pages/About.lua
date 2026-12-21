@@ -9,6 +9,31 @@ local _registerInSection  = h.registerInSection
 TW.OptPages = TW.OptPages or {}
 
 local CHANGELOG_TEXT = L["CHANGELOG_BODY"] or [[
+## v1.5.2
+
+|cffffd700New|r — WoW Forever support
+- The TOC declares Interface 16001: the addon loads without editing
+  the file. Forever runs the same engine as 12.1, so debuffs go through
+  the aura engine (AuraContainer) just like on retail.
+
+|cffffd700Fixed|r — The group no longer shifts when tanks are added
+- The saved position is now the first tank's. With "Up" (or a centered
+  anchor) the list no longer expands from the center: it starts at the
+  first tank and grows in the chosen direction.
+- The mover also stores the right position when scale is not 1.
+
+|cffffd700Fixed|r — Shift+click no longer blocked ("secret" errors)
+- Shift+click toggles that slot's marker (tank 1 = star, 2 = circle...)
+  through Blizzard's secure action instead of a /run macro calling a
+  protected function.
+
+|cffffd700Fixed|r — "Always include me if my spec is tank" works again
+- Spec is read through C_SpecializationInfo (the old globals no longer
+  exist on 12.x / Forever).
+
+|cffffd700Updated|r — TOC retail 120105 / 120107, Mists 50504
+- No more "out of date" flag in the addon list.
+
 ## v1.5.1
 
 |cffffd700Fixed|r — Compact duration text ("3" instead of "3 s")

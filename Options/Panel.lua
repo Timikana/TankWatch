@@ -345,7 +345,9 @@ end
 
 local function ensurePopups()
     if _popupsRegistered then return end
-    StaticPopupDialogs = StaticPopupDialogs or {}
+    -- Never reassign the StaticPopupDialogs global itself (taints it);
+    -- only add our own keys, lazily, as below.
+    if not StaticPopupDialogs then return end
     StaticPopupDialogs["TANKWATCH_PROFILE_NAME"] = {
         text         = "%s",
         button1      = OKAY or "OK",

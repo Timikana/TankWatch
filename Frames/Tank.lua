@@ -66,18 +66,24 @@ local updateRaidTargetIcon
 -- ============================================================
 -- TANK DETECTION
 -- ============================================================
+-- Spec API lives in C_SpecializationInfo on 12.x / Forever / Mists Classic;
+-- the bare globals are only a fallback for older clients.
+local SpecInfo = C_SpecializationInfo or {}
+local getSpecialization     = SpecInfo.GetSpecialization or GetSpecialization
+local getSpecializationInfo = SpecInfo.GetSpecializationInfo or GetSpecializationInfo
+
 local function isMyTankSpec()
     local spec
-    pcall(function() spec = GetSpecialization and GetSpecialization() end)
+    pcall(function() spec = getSpecialization and getSpecialization() end)
     if isSecret(spec) then return false end
     if spec == nil then return false end
     local r
     if GetSpecializationRole then
         pcall(function() r = GetSpecializationRole(spec) end)
     end
-    -- MoP Classic has GetSpecializationInfo(specIndex) returning role at idx 5
-    if (r == nil or r == "") and GetSpecializationInfo then
-        pcall(function() local _, _, _, _, role = GetSpecializationInfo(spec); r = role end)
+    -- GetSpecializationInfo(specIndex) returns the role at idx 5
+    if (r == nil or r == "") and getSpecializationInfo then
+        pcall(function() local _, _, _, _, role = getSpecializationInfo(spec); r = role end)
     end
     if isSecret(r) then return false end
     if r == nil then return false end
@@ -131,9 +137,9 @@ function TW:PrintRosterDebug()
     print("|cff00ff96TankWatch:|r " .. (TW.L and TW.L["roster diagnostic:"] or "roster diagnostic:"))
     -- Spec/role detection summary for the player (Classic fallback path)
     local spec, specName, specRole, gsr
-    pcall(function() spec = GetSpecialization and GetSpecialization() end)
-    if spec and GetSpecializationInfo then
-        pcall(function() local _, n, _, _, role = GetSpecializationInfo(spec); specName, specRole = n, role end)
+    pcall(function() spec = getSpecialization and getSpecialization() end)
+    if spec and getSpecializationInfo then
+        pcall(function() local _, n, _, _, role = getSpecializationInfo(spec); specName, specRole = n, role end)
     end
     if spec and GetSpecializationRole then
         pcall(function() gsr = GetSpecializationRole(spec) end)
@@ -335,7 +341,11 @@ local function CreateTankFrame(index)
     -- Click actions (BW pattern):
     --   LeftClick           → target
     --   RightClick          → Blizzard unit menu (contains Set Focus + Raid Target submenu)
-    --   Shift+LeftClick     → cycle raid target marker (1..8..0)
+    --   Shift+LeftClick     → toggle this slot's raid marker (tank 1 = star,
+    --                         2 = circle, …) via Blizzard's secure
+    --                         "raidtarget" action. SetRaidTarget is protected
+    --                         (and its index secret on 12.x / Forever), so it
+    --                         must never be called from addon Lua or /run.
     --   Ctrl+LeftClick      → set focus
     -- All gated behind db.clickActions (default true). Modifiers re-applied
     -- on roster refresh because SetAttribute is combat-locked.
@@ -345,15 +355,16 @@ local function CreateTankFrame(index)
     f.applyClickActions = function()
         if InCombatLockdown() then return false end
         local db = TW:GetDB()
-        local unit = f._unit or ("raid" .. index)
+        f:SetAttribute("shift-macrotext1", nil)  -- drop the old /run macro attribute
         if db.clickActions ~= false then
-            f:SetAttribute("shift-type1", "macro")
-            f:SetAttribute("shift-macrotext1",
-                ("/run local i=GetRaidTargetIndex('%s') or 0; if i>=8 then i=0 end; SetRaidTarget('%s', i+1)"):format(unit, unit))
+            f:SetAttribute("shift-type1", "raidtarget")
+            f:SetAttribute("shift-action1", "toggle")
+            f:SetAttribute("shift-marker1", ((index - 1) % 8) + 1)
             f:SetAttribute("ctrl-type1", "focus")
         else
             f:SetAttribute("shift-type1", nil)
-            f:SetAttribute("shift-macrotext1", nil)
+            f:SetAttribute("shift-action1", nil)
+            f:SetAttribute("shift-marker1", nil)
             f:SetAttribute("ctrl-type1", nil)
         end
         return true
@@ -575,6 +586,20 @@ local function justifyOf(anchor)
     else return "CENTER" end
 end
 
+-- "TOPLEFT" → "TOP","LEFT" ; "LEFT" → "","LEFT" ; "CENTER" → "",""
+function TW.SplitAnchor(a)
+    a = a or "CENTER"
+    local v = (a:find("^TOP") and "TOP") or (a:find("^BOTTOM") and "BOTTOM") or ""
+    local h = (a:find("LEFT$") and "LEFT") or (a:find("RIGHT$") and "RIGHT") or ""
+    return v, h
+end
+-- UIParent size expressed in `frame`'s own coordinate space (GetLeft etc.
+-- of a scaled frame are in its own units, UIParent:GetWidth() is not).
+function TW.ParentSizeIn(frame)
+    local r = UIParent:GetEffectiveScale() / frame:GetEffectiveScale()
+    return UIParent:GetWidth() * r, UIParent:GetHeight() * r
+end
+
 local function ApplyLayout()
     local db = TW:GetDB()
     local container = TW.TankContainer
@@ -583,8 +608,22 @@ local function ApplyLayout()
 
     container:SetScale(db.frameScale or 1)
     local anchor = db.anchor or "LEFT"
+    -- The saved anchor describes where the FIRST tank frame sits. The
+    -- container is pinned by the edge the list grows away from (TOP for
+    -- DOWN, BOTTOM for UP), so adding/removing tanks never moves the
+    -- existing frames — the list only extends in the grow direction.
+    local up = db.growDirection == "UP"
+    local vPart, hPart = TW.SplitAnchor(anchor)
+    local fh = db.frameHeight
+    local dy
+    if up then
+        dy = (vPart == "BOTTOM") and 0 or (vPart == "TOP") and -fh or -fh / 2
+    else
+        dy = (vPart == "TOP") and 0 or (vPart == "BOTTOM") and fh or fh / 2
+    end
     container:ClearAllPoints()
-    container:SetPoint(anchor, UIParent, anchor, db.anchorX or 0, db.anchorY or 0)
+    container:SetPoint((up and "BOTTOM" or "TOP") .. hPart, UIParent, anchor,
+        db.anchorX or 0, (db.anchorY or 0) + dy)
 
     -- Off-screen rescue: if the saved position lands the container entirely
     -- outside the screen (e.g. the user dragged it on a wider resolution
@@ -594,7 +633,7 @@ local function ApplyLayout()
         if not container.GetLeft then return end
         local l, r = container:GetLeft(),   container:GetRight()
         local bt, t = container:GetBottom(), container:GetTop()
-        local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
+        local pw, ph = TW.ParentSizeIn(container)
         if not (l and r and bt and t and pw and ph) then return end
         local off = (r < 0) or (l > pw) or (t < 0) or (bt > ph)
         if off then
@@ -629,7 +668,11 @@ local function ApplyLayout()
         f:SetSize(db.frameWidth, db.frameHeight)
         f:ClearAllPoints()
         if i == 1 then
-            f:SetPoint("TOP", container, "TOP", 0, 0)
+            if db.growDirection == "UP" then
+                f:SetPoint("BOTTOM", container, "BOTTOM", 0, 0)
+            else
+                f:SetPoint("TOP", container, "TOP", 0, 0)
+            end
         else
             local prev = TW.TankFrames[i - 1]
             local s = db.frameSpacing
@@ -1120,12 +1163,18 @@ end
 -- Snap-to-edge: if container ends within SNAP px of an edge, anchor to that edge.
 -- Otherwise stay centered on that axis (with offset from center).
 local SNAP_DIST = 16
+-- Stores the position of the FIRST tank frame (the grow origin), not of the
+-- whole container, so the saved anchor doesn't depend on the tank count.
 local function snapAndStore(container)
     local left   = container:GetLeft()
     local bottom = container:GetBottom()
     if not left or not bottom then return end
+    local db = TW:GetDB()
     local w, h = container:GetWidth(), container:GetHeight()
-    local pw, ph = UIParent:GetWidth(), UIParent:GetHeight()
+    local fh = db.frameHeight or h
+    if db.growDirection ~= "UP" then bottom = bottom + h - fh end
+    h = fh
+    local pw, ph = TW.ParentSizeIn(container)
     local dRight = pw - (left + w)
     local dTop   = ph - (bottom + h)
 
@@ -1145,7 +1194,6 @@ local function snapAndStore(container)
     if hPart == "" then x = (left + w / 2) - pw / 2 end
     if vPart == "" then y = (bottom + h / 2) - ph / 2 end
 
-    local db = TW:GetDB()
     db.anchor  = anchor
     db.anchorX = math.floor(x + 0.5)
     db.anchorY = math.floor(y + 0.5)

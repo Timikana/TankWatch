@@ -37,8 +37,8 @@ L["Import as new profile..."]                    = "Importer comme nouveau profi
 -- Minimap button
 L["Show minimap button"] = "Bouton minimap"
 L["Click actions (Shift = mark, Ctrl = focus)"] = "Actions de clic (Maj = marquer, Ctrl = focaliser)"
-L["When enabled: Shift+LeftClick cycles the raid target marker on the tank; Ctrl+LeftClick sets your focus. RightClick always opens the Blizzard unit menu (Set Focus, Set Raid Target submenu, etc.)."] =
-    "Quand activé : Maj+clic gauche cycle l'icône de raid sur le tank ; Ctrl+clic gauche définit le focus. Clic droit ouvre toujours le menu unité Blizzard (Focaliser, Marqueurs de raid en sous-menu, etc.)."
+L["When enabled: Shift+LeftClick toggles that slot's raid marker on the tank (tank 1 = star, 2 = circle, ...); Ctrl+LeftClick sets your focus. RightClick always opens the Blizzard unit menu (Set Focus, Set Raid Target submenu, etc.)."] =
+    "Quand activé : Maj+clic gauche pose ou retire le marqueur de raid de l'emplacement (tank 1 = étoile, 2 = cercle, ...) ; Ctrl+clic gauche définit le focus. Clic droit ouvre toujours le menu unité Blizzard (Focaliser, Marqueurs de raid en sous-menu, etc.)."
 L["Show raid target icon"] = "Afficher l'icône de raid"
 L["Display the raid marker (star / circle / diamond / etc.) overlay on the top-left corner of the tank frame when a marker is set."] =
     "Affiche le marqueur de raid (étoile / cercle / diamant / etc.) en haut à gauche du cadre du tank quand un marqueur est posé."
@@ -530,6 +530,31 @@ L["Changelog"] = "Nouveautés"
 L["Full GitHub history: https://github.com/Timikana/TankWatch/releases"] =
     "Historique complet sur GitHub : https://github.com/Timikana/TankWatch/releases"
 L["CHANGELOG_BODY"] = [[
+## v1.5.2
+
+|cffffd700Nouveau|r — Prise en charge de WoW Forever
+- Le TOC déclare Interface 16001 : l'addon se charge sans modifier le
+  fichier. Forever tourne sur le même moteur que la 12.1 : les débuffs
+  passent par le moteur d'auras (AuraContainer), comme sur retail.
+
+|cffffd700Corrigé|r — Le groupe ne se décale plus quand des tanks s'ajoutent
+- La position enregistrée est celle du premier tank. Avec « Vers le
+  haut » (ou une ancre centrée), la liste ne s'étend plus depuis le
+  centre : elle part du premier tank et grandit dans le sens choisi.
+- Le mover enregistre aussi la bonne position quand l'échelle est ≠ 1.
+
+|cffffd700Corrigé|r — Maj+clic n'est plus bloqué (erreurs « secret »)
+- Maj+clic pose ou retire le marqueur de l'emplacement (tank 1 =
+  étoile, 2 = cercle…) via l'action sécurisée de Blizzard, au lieu
+  d'une macro /run qui appelait une fonction protégée.
+
+|cffffd700Corrigé|r — « M'inclure si je suis en spé tank » refonctionne
+- La spé est lue via C_SpecializationInfo (les anciennes fonctions
+  globales n'existent plus en 12.x / Forever).
+
+|cffffd700Mis à jour|r — TOC retail 120105 / 120107, Mists 50504
+- Plus de mention « obsolète » dans la liste des addons.
+
 ## v1.5.1
 
 |cffffd700Corrigé|r — Texte de durée compact (« 3 » au lieu de « 3 s »)

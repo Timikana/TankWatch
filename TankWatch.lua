@@ -147,7 +147,7 @@ TW.Defaults = {
     -- Click actions on tank frames. When true (default):
     --   LeftClick       → target
     --   RightClick      → Blizzard unit menu (Set Focus + Raid Target submenu)
-    --   Shift+LeftClick → cycle raid target marker (1..8..0)
+    --   Shift+LeftClick → toggle the slot's raid marker (tank 1 = star, 2 = circle…)
     --   Ctrl+LeftClick  → set focus
     clickActions = true,
 
@@ -726,7 +726,9 @@ function TW:ShowBugReport()
     local version = (TW.GetAddOnMetadata and TW.GetAddOnMetadata(addonName, "Version")) or "?"
     local interface = (TW.GetAddOnMetadata and TW.GetAddOnMetadata(addonName, "Interface")) or "?"
     local clientName = "Retail"
-    if WOW_PROJECT_ID and WOW_PROJECT_ID ~= (WOW_PROJECT_MAINLINE or 1) then
+    if WOW_PROJECT_ID == (WOW_PROJECT_CAMELOT or 18) then
+        clientName = "Forever (project " .. tostring(WOW_PROJECT_ID) .. ")"
+    elseif WOW_PROJECT_ID and WOW_PROJECT_ID ~= (WOW_PROJECT_MAINLINE or 1) then
         clientName = "Classic (project " .. tostring(WOW_PROJECT_ID) .. ")"
     end
     local locale = GetLocale and GetLocale() or "?"
