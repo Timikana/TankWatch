@@ -824,92 +824,34 @@ function TW:ShowBugReport()
 end
 
 -- ============================================================
--- MINIMAP BUTTON (manual, no LibDBIcon dependency)
+-- LIBDATABROKER LAUNCHER + MINIMAP BUTTON (LibDBIcon-1.0)
+-- ------------------------------------------------------------
+-- One LDB launcher object, shown on the minimap by LibDBIcon. A real
+-- LibDBIcon button ("LibDBIcon10_TankWatch") is what minimap-button
+-- collectors pick up (OneForAll, FlareUI's bag, EnhanceQoL, HidingBar,
+-- MBB...), and LibDataBroker displays (Titan Panel, ChocolateBar) use
+-- the same object. showInCompartment also lists it in the addon
+-- compartment where the client has one (Retail, Forever).
+-- Settings live in the global DB: TankWatchDB.minimap = { hide, minimapPos }.
 -- ============================================================
-local minimapBtn
+local ldbObject
 
-local function placeMinimapButton()
-    if not minimapBtn then return end
-    local mm = TankWatchDB and TankWatchDB.minimap or { angle = 200 }
-    local angle = math.rad(mm.angle or 200)
-    local radius = 80
-    local x = math.cos(angle) * radius
-    local y = math.sin(angle) * radius
-    minimapBtn:ClearAllPoints()
-    minimapBtn:SetPoint("CENTER", Minimap, "CENTER", x, y)
+local function minimapDB()
+    TankWatchDB = TankWatchDB or {}
+    local mm = TankWatchDB.minimap or {}
+    TankWatchDB.minimap = mm
+    -- pre-1.5.3 position (manual button stored it as `angle`, same degrees)
+    if mm.minimapPos == nil and mm.angle then mm.minimapPos = mm.angle end
+    if mm.minimapPos == nil then mm.minimapPos = 200 end
+    if mm.showInCompartment == nil then mm.showInCompartment = true end
+    return mm
 end
 
-function TW:UpdateMinimapButton()
-    if not minimapBtn then return end
-    local mm = TankWatchDB and TankWatchDB.minimap
-    if mm and mm.hide then minimapBtn:Hide() else minimapBtn:Show() end
-    placeMinimapButton()
-end
-
-function TW:CreateMinimapButton()
-    if minimapBtn or not Minimap then return end
-    local b = CreateFrame("Button", "TankWatchMinimapButton", Minimap)
-    b:SetSize(32, 32)
-    b:SetFrameStrata("MEDIUM")
-    b:SetFrameLevel(8)
-    b:RegisterForClicks("LeftButtonUp", "RightButtonUp")
-    b:RegisterForDrag("LeftButton")
-    b:SetMovable(true)
-
-    local icon = b:CreateTexture(nil, "BACKGROUND")
-    icon:SetSize(20, 20); icon:SetPoint("CENTER", b, "CENTER", 0, 1)
-    icon:SetTexture([[Interface\AddOns\TankWatch\Media\icon]])
-    icon:SetTexCoord(0.08, 0.92, 0.08, 0.92)
-
-    local border = b:CreateTexture(nil, "OVERLAY")
-    border:SetSize(54, 54); border:SetPoint("TOPLEFT")
-    border:SetTexture([[Interface\Minimap\MiniMap-TrackingBorder]])
-
-    b:SetScript("OnClick", function(_, button)
-        if button == "RightButton" then
-            if TW.ToggleMover then TW:ToggleMover() end
-        else
-            if TW.ToggleOptions then TW:ToggleOptions() end
-        end
-    end)
-
-    b:SetScript("OnDragStart", function(self) self.isDragging = true end)
-    b:SetScript("OnDragStop",  function(self) self.isDragging = false end)
-    b:SetScript("OnUpdate", function(self)
-        if not self.isDragging then return end
-        local mx, my = Minimap:GetCenter()
-        local px, py = GetCursorPosition()
-        local scale = Minimap:GetEffectiveScale()
-        px, py = px / scale, py / scale
-        local angle = math.deg(math.atan2(py - my, px - mx))
-        if angle < 0 then angle = angle + 360 end
-        TankWatchDB.minimap = TankWatchDB.minimap or {}
-        TankWatchDB.minimap.angle = angle
-        placeMinimapButton()
-    end)
-
-    b:SetScript("OnEnter", function(self)
-        GameTooltip:SetOwner(self, "ANCHOR_LEFT")
-        GameTooltip:AddLine("|cff00ff96TankWatch|r")
-        GameTooltip:AddLine(TW.L["Left-click: options"],   1, 1, 1)
-        GameTooltip:AddLine(TW.L["Right-click: mover"],    1, 1, 1)
-        GameTooltip:AddLine(TW.L["Drag: reposition"],      0.7, 0.7, 0.7)
-        GameTooltip:Show()
-    end)
-    b:SetScript("OnLeave", function() GameTooltip:Hide() end)
-
-    minimapBtn = b
-    TW:UpdateMinimapButton()
-end
-
--- ============================================================
--- LIBDATABROKER LAUNCHER (so Titan Panel & ChocolateBar pick us up)
--- ============================================================
 function TW:RegisterLDB()
-    if TW._ldbRegistered then return end
+    if ldbObject then return ldbObject end
     local LDB = LibStub and LibStub("LibDataBroker-1.1", true)
-    if not LDB then return end
-    LDB:NewDataObject("TankWatch", {
+    if not LDB then return nil end
+    ldbObject = LDB:GetDataObjectByName("TankWatch") or LDB:NewDataObject("TankWatch", {
         type = "launcher",
         text = "TankWatch",
         icon = [[Interface\AddOns\TankWatch\Media\icon]],
@@ -922,11 +864,30 @@ function TW:RegisterLDB()
         end,
         OnTooltipShow = function(tip)
             tip:AddLine("|cff00ff96TankWatch|r")
-            tip:AddLine("|cffaaaaaa" .. (TW.L["Left-click: options"] or "Left-click: options") .. "|r")
-            tip:AddLine("|cffaaaaaa" .. (TW.L["Right-click: mover"] or "Right-click: mover") .. "|r")
+            tip:AddLine(TW.L["Left-click: options"] or "Left-click: options", 1, 1, 1)
+            tip:AddLine(TW.L["Right-click: mover"] or "Right-click: mover", 1, 1, 1)
+            tip:AddLine(TW.L["Drag: reposition"] or "Drag: reposition", 0.7, 0.7, 0.7)
         end,
     })
-    TW._ldbRegistered = true
+    TW._ldbRegistered = ldbObject ~= nil
+    return ldbObject
+end
+
+function TW:CreateMinimapButton()
+    local icon = LibStub and LibStub("LibDBIcon-1.0", true)
+    if not icon or not TW:RegisterLDB() then return end
+    if not icon:IsRegistered("TankWatch") then
+        icon:Register("TankWatch", ldbObject, minimapDB())
+    end
+    TW:UpdateMinimapButton()
+end
+
+-- Called by the Layout tab's "minimap button" checkbox after it flips
+-- TankWatchDB.minimap.hide.
+function TW:UpdateMinimapButton()
+    local icon = LibStub and LibStub("LibDBIcon-1.0", true)
+    if not icon or not icon:IsRegistered("TankWatch") then return end
+    if minimapDB().hide then icon:Hide("TankWatch") else icon:Show("TankWatch") end
 end
 
 -- ============================================================
@@ -941,7 +902,6 @@ init:SetScript("OnEvent", function()
     if TW.RefreshTanks then TW:RefreshTanks() end
     if TW.RegisterBlizzardSettings then TW:RegisterBlizzardSettings() end
     if TW.CreateMinimapButton then TW:CreateMinimapButton() end
-    if TW.RegisterLDB then TW:RegisterLDB() end
 
     -- Global spellID-in-tooltip hook. Uses TooltipDataProcessor (12.0+)
     -- to append "spellID NNNN" to every spell / aura tooltip rendered

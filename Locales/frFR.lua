@@ -530,6 +530,15 @@ L["Changelog"] = "Nouveautés"
 L["Full GitHub history: https://github.com/Timikana/TankWatch/releases"] =
     "Historique complet sur GitHub : https://github.com/Timikana/TankWatch/releases"
 L["CHANGELOG_BODY"] = [[
+## v1.5.3
+
+|cffffd700Corrigé|r — Le bouton de minimap se range dans les collecteurs
+- Le bouton est maintenant un bouton LibDBIcon standard, celui que
+  ramassent les collecteurs de boutons de minimap (OneForAll, sac de
+  FlareUI, EnhanceQoL, HidingBar, MBB…). Sa position actuelle est gardée.
+- TankWatch apparaît aussi dans le compartiment d'addons (la liste des
+  addons de la minimap) sur Retail et Forever.
+
 ## v1.5.2
 
 |cffffd700Nouveau|r — Prise en charge de WoW Forever

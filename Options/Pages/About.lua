@@ -9,6 +9,15 @@ local _registerInSection  = h.registerInSection
 TW.OptPages = TW.OptPages or {}
 
 local CHANGELOG_TEXT = L["CHANGELOG_BODY"] or [[
+## v1.5.3
+
+|cffffd700Fixed|r — The minimap button is picked up by button collectors
+- The button is now a standard LibDBIcon button, the kind minimap
+  button collectors gather (OneForAll, FlareUI's bag, EnhanceQoL,
+  HidingBar, MBB...). Your current position is kept.
+- TankWatch is also listed in the addon compartment (the minimap's
+  addon list) on Retail and Forever.
+
 ## v1.5.2
 
 |cffffd700New|r — WoW Forever support
